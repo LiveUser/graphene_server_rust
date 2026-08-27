@@ -2,6 +2,10 @@
 name = "graphene_server_rust"
 version = "0.1.0"
 edition = "2024"
+description = "Single endpoint BSON API server."
+readme = "README.md"
+license = "LGPL-3.0-or-later"
+repository = "https://github.com/LiveUser/graphene_server_rust"
 
 [dependencies]
 axum = "0.8.9"

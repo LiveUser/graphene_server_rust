@@ -4,10 +4,7 @@ use axum::{Router, body::Bytes, extract::State, routing::{post}};
 use easy_bson::{Map,Dynamic};
 use std::sync::Arc;
 
-pub struct ServerError{
-    message:String,
-}
-pub type Resolver = Arc<dyn Fn() -> Result<Dynamic, ServerError> + Send + Sync>;
+pub type Resolver = Arc<dyn Fn(Map) -> Dynamic + Send + Sync>;
 #[derive(Clone)]
 pub struct GrapheneQuery{
     resolver:HashMap<String,Resolver>,
@@ -28,40 +25,71 @@ async fn handle_post(State(state): State<AppState>, request_body:Bytes) -> Vec<u
 
     match Map::load_from_bytes(body_bytes) {
         Err(_)=>{
-            let error_map:Map = Map::new();
+            let mut error_map:Map = Map::new();
             error_map.insert("error".to_string(), Dynamic::String("Request body must be in BSON format.".to_string()));
             return error_map.save_as_bytes().unwrap_or_default();
         },
-        Ok(request_body)=>{
+        Ok(mut request_body)=>{
             let query_function:Dynamic = request_body.get("query".to_string());
             let mutation_function:Dynamic = request_body.get("mutation".to_string());
             //Check if looking for a query or mutation function
             match query_function {
                 Dynamic::String(function_name)=>{
                     //Verify the validity of the function name
-                    
+                    if state.query.resolver.contains_key(&function_name){
+                        //Verify that arguments were passed
+                        match request_body.get("variables".to_string()) {
+                            Dynamic::Map(arguments)=>{
+                                let result:Dynamic = state.query.resolver[&function_name](arguments);
+                                let mut success_map:Map = Map::new();
+                                success_map.insert("data".to_string(), result);
+                                return success_map.save_as_bytes().unwrap_or_default();
+                            }
+                            _=>{
+                                let mut error_map:Map = Map::new();
+                                error_map.insert("error".to_string(), Dynamic::String("No variables were passed.".to_string()));
+                                return error_map.save_as_bytes().unwrap_or_default();
+                            }
+                        }
+                    }else{
+                        let mut error_map:Map = Map::new();
+                        error_map.insert("error".to_string(), Dynamic::String("Invalid function name.".to_string()));
+                        return error_map.save_as_bytes().unwrap_or_default();
+                    }
                 }
                 Dynamic::Null=>{
                     //TODO: Check if it is a mutation instead
                     match mutation_function {
                         Dynamic::String(function_name)=>{
                             //Verify the validity of the function name
-
+                            match request_body.get("variables".to_string()) {
+                                Dynamic::Map(arguments)=>{
+                                    let result:Dynamic = state.mutation.resolver[&function_name](arguments);
+                                    let mut success_map:Map = Map::new();
+                                    success_map.insert("data".to_string(), result);
+                                    return success_map.save_as_bytes().unwrap_or_default();
+                                }
+                                _=>{
+                                    let mut error_map:Map = Map::new();
+                                    error_map.insert("error".to_string(), Dynamic::String("No variables were passed.".to_string()));
+                                    return error_map.save_as_bytes().unwrap_or_default();
+                                }
+                            }
                         }
                         Dynamic::Null=>{
-                            let error_map:Map = Map::new();
+                            let mut error_map:Map = Map::new();
                             error_map.insert("error".to_string(), Dynamic::String("Invalid/missing parameters".to_string()));
                             return error_map.save_as_bytes().unwrap_or_default();
                         }
                         _=>{
-                            let error_map:Map = Map::new();
+                            let mut error_map:Map = Map::new();
                             error_map.insert("error".to_string(), Dynamic::String("Invalid/missing parameters".to_string()));
                             return error_map.save_as_bytes().unwrap_or_default();
                         }
                     }
                 }
                 _=>{
-                    let error_map:Map = Map::new();
+                    let mut error_map:Map = Map::new();
                     error_map.insert("error".to_string(), Dynamic::String("Invalid/missing parameters".to_string()));
                     return error_map.save_as_bytes().unwrap_or_default();
                 }
@@ -89,9 +117,12 @@ mod tests {
 
     #[tokio::test]
     async fn it_works() {
-        let queries_resolver:HashMap<String,Resolver> = HashMap::new();
-        let mutations_resolver:HashMap<String,Resolver> = HashMap::new();
-
+        let mut queries_resolver:HashMap<String,Resolver> = HashMap::new();
+        let mut mutations_resolver:HashMap<String,Resolver> = HashMap::new();
+        fn respond_to_query(arguments:Map) -> Dynamic{
+            return Dynamic::String("Hello World".to_string());
+        }
+        queries_resolver.insert("greet".to_string(), Arc::new(respond_to_query) as Resolver);
         start_server(
             8080,
             GrapheneQuery { 
