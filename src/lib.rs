@@ -4,7 +4,7 @@ use axum::{Router, body::Bytes, extract::State, routing::{post}};
 use easy_bson::{Map,Dynamic};
 use std::sync::Arc;
 
-pub type Resolver = Arc<dyn Fn(Map) -> Dynamic + Send + Sync>;
+pub type Resolver = Arc<dyn Fn(Map,Map) -> Dynamic + Send + Sync>;
 #[derive(Clone)]
 pub struct GrapheneQuery{
     pub resolver:HashMap<String,Resolver>,
@@ -17,6 +17,7 @@ pub struct GrapheneMutation{
 struct AppState {
     query: GrapheneQuery,
     mutation: GrapheneMutation,
+    variables: Map,
 }
 
 async fn handle_post(State(state): State<AppState>, request_body:Bytes) -> Vec<u8>{
@@ -40,7 +41,7 @@ async fn handle_post(State(state): State<AppState>, request_body:Bytes) -> Vec<u
                         //Verify that arguments were passed
                         match request_body.get("variables".to_string()) {
                             Dynamic::Map(arguments)=>{
-                                let result:Dynamic = state.query.resolver[&function_name](arguments);
+                                let result:Dynamic = state.query.resolver[&function_name](arguments, state.variables);
                                 let mut success_map:Map = Map::new();
                                 success_map.insert("data".to_string(), result);
                                 return success_map.save_as_bytes().unwrap_or_default();
@@ -64,7 +65,7 @@ async fn handle_post(State(state): State<AppState>, request_body:Bytes) -> Vec<u
                             //Verify the validity of the function name
                             match request_body.get("variables".to_string()) {
                                 Dynamic::Map(arguments)=>{
-                                    let result:Dynamic = state.mutation.resolver[&function_name](arguments);
+                                    let result:Dynamic = state.mutation.resolver[&function_name](arguments, state.variables);
                                     let mut success_map:Map = Map::new();
                                     success_map.insert("data".to_string(), result);
                                     return success_map.save_as_bytes().unwrap_or_default();
@@ -98,10 +99,11 @@ async fn handle_post(State(state): State<AppState>, request_body:Bytes) -> Vec<u
     }
 }
 
-pub async fn start_server(port:u16, query_resolver:GrapheneQuery, mutation_resolver:GrapheneMutation) -> () {
+pub async fn start_server(port:u16, query_resolver:GrapheneQuery, mutation_resolver:GrapheneMutation, variables:Map) -> () {
     let state = AppState {
         query: query_resolver,
         mutation: mutation_resolver,
+        variables: variables,
     };
 
     let app:Router = Router::new()
@@ -119,7 +121,7 @@ mod tests {
     async fn it_works() {
         let mut queries_resolver:HashMap<String,Resolver> = HashMap::new();
         let mut mutations_resolver:HashMap<String,Resolver> = HashMap::new();
-        fn respond_to_query(arguments:Map) -> Dynamic{
+        fn respond_to_query(arguments:Map, variables: Map) -> Dynamic{
             return Dynamic::String("Hello World".to_string());
         }
         queries_resolver.insert("greet".to_string(), Arc::new(respond_to_query) as Resolver);
@@ -130,7 +132,8 @@ mod tests {
             },
             GrapheneMutation{
                 resolver: mutations_resolver,
-            }
+            },
+            Map::new(),
         ).await
     }
 }
