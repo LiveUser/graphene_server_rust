@@ -7,11 +7,11 @@ use std::sync::Arc;
 pub type Resolver = Arc<dyn Fn(Map) -> Dynamic + Send + Sync>;
 #[derive(Clone)]
 pub struct GrapheneQuery{
-    resolver:HashMap<String,Resolver>,
+    pub resolver:HashMap<String,Resolver>,
 }
 #[derive(Clone)]
 pub struct GrapheneMutation{
-    resolver:HashMap<String,Resolver>,
+    pub resolver:HashMap<String,Resolver>,
 }
 #[derive(Clone)]
 struct AppState {
