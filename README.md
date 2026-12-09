@@ -36,11 +36,10 @@ In BSON format
 ~~~
 ## Usage Example
 ~~~rs
-async fn it_works() {
 let mut queries_resolver:HashMap<String,Resolver> = HashMap::new();
 let mut mutations_resolver:HashMap<String,Resolver> = HashMap::new();
-fn respond_to_query(arguments:Map, variables: Map) -> Dynamic{
-    return Dynamic::String("Hello World".to_string());
+fn respond_to_query(arguments:Map, variables: Map) -> Result<Dynamic, GrapheneServerError>{
+    return Ok(Dynamic::String("Hello World".to_string()));
 }
 queries_resolver.insert("greet".to_string(), Arc::new(respond_to_query) as Resolver);
 start_server(
