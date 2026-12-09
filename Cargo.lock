@@ -144,9 +144,9 @@ checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 
 [[package]]
 name = "easy_bson"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90f078b1717d9f46e6f5c83dc79fd84a0202e029854d18efcfa33588c5db2bc3"
+checksum = "f8c61eabed9e433a96d05b1139d229d5868a030ab9e02556417892bc261adf7b"
 dependencies = [
  "bson",
 ]
